@@ -15,6 +15,8 @@ export interface InjectConfig {
   position?: 'head' | 'body' | 'head-prepend' | 'body-prepend';
   // 标签类型
   type?: 'script' | 'link';
+  // 指定注入的页面
+  pages?: Array<string | RegExp>;
   // 其他配置项
   [key: string]: any;
 }

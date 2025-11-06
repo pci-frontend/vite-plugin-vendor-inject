@@ -2,8 +2,9 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve, basename } from 'node:path';
 import type { Plugin, ResolvedConfig, ViteDevServer, Connect, HtmlTagDescriptor } from 'vite';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import picomatch from 'picomatch';
 import presets from './presets';
-import type { VendorFile } from './presets';
+import type { VendorFile, InjectConfig } from './presets';
 
 export type { VendorFile, InjectConfig, PresetConfig } from './presets';
 
@@ -76,7 +77,7 @@ export function vitePluginVendorInject(options: PluginOptions = {}): Plugin {
       }
     },
 
-    transformIndexHtml(_html: string) {
+    transformIndexHtml(html: string, ctx) {
       const tags: HtmlTagDescriptor[] = [];
 
       for (const file of files) {
@@ -92,7 +93,11 @@ export function vitePluginVendorInject(options: PluginOptions = {}): Plugin {
             injectTo: 'body',
           });
         } else if (typeof file.inject === 'object') {
-          const { position = 'body', type = 'script', ...attrs } = file.inject;
+          const { position = 'body', type = 'script', pages, ...attrs } = file.inject;
+
+          // 判断是否匹配当前页面
+          if (!isMatchPage(ctx.path, pages)) continue;
+
           tags.push({
             tag: type,
             attrs: {
@@ -106,4 +111,23 @@ export function vitePluginVendorInject(options: PluginOptions = {}): Plugin {
       return tags;
     },
   };
+}
+
+function isMatchPage(path: string, pages?: InjectConfig['pages']) {
+  // 未配置则匹配所有页面
+  if (!pages?.length) return true;
+
+  return pages.some((page) => {
+    // 正则表达式匹配
+    if (page instanceof RegExp) {
+      return page.test(path);
+    }
+    // picomatch glob 匹配
+    if (typeof page === 'string') {
+      if (!page) return false;
+      const matcher = picomatch(page);
+      return matcher(path);
+    }
+    return false;
+  });
 }
